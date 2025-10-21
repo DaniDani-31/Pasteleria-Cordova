@@ -1,0 +1,4 @@
+- [x] Fix field accesses in ProductController.java update method to match Product model fields (nombre_producto, descripcion, precio, stock, imagen_url)
+- [x] Fix field accesses in ProductController.java create method (getId() -> getId_producto())
+- [x] Fix field accesses in ClienteController.java actualizarCliente method (getNombre() -> getNombre_completo())
+- [x] Compile the backend to verify no errors

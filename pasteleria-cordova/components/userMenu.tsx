@@ -3,28 +3,33 @@
 import { useEffect, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
-import { ShoppingCart, LogOut } from "lucide-react";
+import { LogOut } from "lucide-react";
+import { useCart } from "@/context/CartContext";
 
 export function UserMenu() {
   const router = useRouter();
   const pathname = usePathname();
   const [usuario, setUsuario] = useState<any>(null);
   const [rol, setRol] = useState<string>("");
+  const { clearCart } = useCart();
 
   useEffect(() => {
     const storedUser = localStorage.getItem("usuario");
     if (storedUser) {
-      const user = JSON.parse(storedUser);
+      const user = JSON.parse(storedUser); // 🔥 LECTURA CORREGIDA DEL ROL
 
-      // ✅ Detección específica para tu estructura
-      let rolDetectado = "";
-      if (user.rol?.nombre_rol) {
-        rolDetectado = user.rol.nombre_rol.toLowerCase();
-      } else if (user.nombre_rol) {
-        rolDetectado = user.nombre_rol.toLowerCase();
-      } else {
-        rolDetectado = "cliente"; // por defecto
+      let rolNombre;
+      // 1. Intentar leer rol anidado (si se guardó el objeto completo con la estructura de la DB)
+      if (typeof user.rol === "object" && user.rol !== null) {
+        rolNombre = user.rol.nombre_rol;
       }
+      // 2. Si es string directo (como lo guardamos en el login en la clave "user_role")
+      else if (typeof user.rol === "string") {
+        rolNombre = user.rol;
+      } // Asegurar que siempre sea un string en minúsculas para la comparación
+
+      const rolDetectado = rolNombre?.trim().toLowerCase() || "cliente";
+      console.log("🔥 ROL DETECTADO (UserMenu):", rolDetectado);
 
       setUsuario(user);
       setRol(rolDetectado);
@@ -33,29 +38,13 @@ export function UserMenu() {
 
   const handleLogout = () => {
     localStorage.removeItem("usuario");
+    localStorage.removeItem("user_role"); // ⬅️ IMPORTANTE: También limpia la clave de protección
+    clearCart(true);
     router.push("/");
-  };
+  }; // No mostrar en login/registro
 
-  // 🚫 Ocultar el menú en login y registro
-  if (pathname === "/login" || pathname === "/register") {
-    return null;
-  }
+  if (pathname === "/login" || pathname === "/registro") return null; // ⭐ Mostrar solo si es ADMINISTRADOR ⭐
 
-  // Si no hay usuario
-  if (!usuario) {
-    return (
-      <div className="flex justify-end p-4 bg-white shadow-md">
-        <button
-          onClick={() => router.push("/login")}
-          className="bg-primary text-white px-4 py-2 rounded-lg hover:bg-primary/80"
-        >
-          Iniciar Sesión
-        </button>
-      </div>
-    );
-  }
-
-  // 🧑‍💼 ADMINISTRADOR
   if (rol === "administrador") {
     return (
       <div className="flex justify-between items-center p-4 bg-white shadow-md">
@@ -79,7 +68,7 @@ export function UserMenu() {
             href="/compras-totales"
             className="bg-gray-100 px-3 py-2 rounded-lg hover:bg-gray-200"
           >
-            Ver Total de Compras
+            Compras Totales
           </Link>
           <Link
             href="/ventas-producto"
@@ -102,34 +91,7 @@ export function UserMenu() {
         </div>
       </div>
     );
-  }
+  } // SI NO ES ADMIN → no muestra nada (lo maneja el Header)
 
-  // 🛍️ CLIENTE
-  return (
-    <div className="flex justify-between items-center p-4 bg-white shadow-md">
-      <h2 className="text-xl font-semibold text-primary">
-        Bienvenido, {usuario.nombre_completo}
-      </h2>
-      <div className="flex gap-3 items-center">
-        <Link
-          href="/editar-cuenta"
-          className="bg-gray-100 px-3 py-2 rounded-lg hover:bg-gray-200"
-        >
-          Editar Cuenta
-        </Link>
-        <Link href="/carrito" className="relative">
-          <ShoppingCart
-            size={22}
-            className="text-primary hover:text-primary/80"
-          />
-        </Link>
-        <button
-          onClick={handleLogout}
-          className="bg-red-500 text-white px-3 py-2 rounded-lg hover:bg-red-600 flex items-center gap-2"
-        >
-          <LogOut size={18} /> Cerrar Sesión
-        </button>
-      </div>
-    </div>
-  );
+  return null;
 }

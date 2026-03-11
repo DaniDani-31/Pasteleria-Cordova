@@ -1,4 +1,4 @@
-- [x] Fix field accesses in ProductController.java update method to match Product model fields (nombre_producto, descripcion, precio, stock, imagen_url)
-- [x] Fix field accesses in ProductController.java create method (getId() -> getId_producto())
-- [x] Fix field accesses in ClienteController.java actualizarCliente method (getNombre() -> getNombre_completo())
-- [x] Compile the backend to verify no errors
+- [x] Add missing dependencies to package.json: jspdf, jspdf-autotable, xlsx
+- [x] Add type definitions to package.json: @types/jspdf, @types/xlsx
+- [x] Run npm install to install the new dependencies
+- [x] Verify no compilation errors by running lint or dev server

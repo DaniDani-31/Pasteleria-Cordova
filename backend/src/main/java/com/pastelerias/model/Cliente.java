@@ -1,38 +1,58 @@
 package com.pastelerias.model;
 
 import jakarta.persistence.*;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
 @Entity
 @Table(name = "clientes")
+@JsonIgnoreProperties({ "hibernateLazyInitializer", "handler" })
 public class Cliente {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id_cliente;
+    @Column(name = "id_cliente") // Asegura el mapeo exacto con tu BD
+    private Long idCliente;
 
-    private String nombre_completo;
+    @Column(name = "nombre_completo", nullable = false)
+    private String nombreCompleto;
+
+    @Column(nullable = false, unique = true)
     private String correo;
+
+    @Column(nullable = false)
     private String contrasena;
 
-    @ManyToOne
-    @JoinColumn(name = "id_rol")
+    // 🔹 Ajustamos el nombre de la FK al de tu BD real ("rol")
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "rol")
     private Rol rol;
 
+    // Constructores
+    public Cliente() {
+    }
+
+    public Cliente(String nombreCompleto, String correo, String contrasena, Rol rol) {
+        this.nombreCompleto = nombreCompleto;
+        this.correo = correo;
+        this.contrasena = contrasena;
+        this.rol = rol;
+    }
+
     // Getters y Setters
-    public Long getId_cliente() {
-        return id_cliente;
+    public Long getIdCliente() {
+        return idCliente;
     }
 
-    public void setId_cliente(Long id_cliente) {
-        this.id_cliente = id_cliente;
+    public void setIdCliente(Long idCliente) {
+        this.idCliente = idCliente;
     }
 
-    public String getNombre_completo() {
-        return nombre_completo;
+    public String getNombreCompleto() {
+        return nombreCompleto;
     }
 
-    public void setNombre_completo(String nombre_completo) {
-        this.nombre_completo = nombre_completo;
+    public void setNombreCompleto(String nombreCompleto) {
+        this.nombreCompleto = nombreCompleto;
     }
 
     public String getCorreo() {

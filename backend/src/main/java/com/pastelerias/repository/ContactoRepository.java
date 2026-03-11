@@ -6,5 +6,4 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 public interface ContactoRepository extends JpaRepository<Contacto, Long> {
-    // Métodos CRUD básicos ya incluidos
 }

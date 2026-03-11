@@ -22,8 +22,11 @@ export default function LoginPage() {
       const response = await fetch("http://localhost:8080/api/clientes/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ correo: email, contrasena: password }),
-      });
+        body: JSON.stringify({
+          correo: email,
+          contrasena: password,
+        }),
+      }); // ❌ Si la respuesta no es 200 OK
 
       if (!response.ok) {
         toast({
@@ -35,18 +38,33 @@ export default function LoginPage() {
       }
 
       const data = await response.json();
+      const usuario = data.usuario || data; // ✅ Validamos si el usuario tiene datos válidos
 
-      // ✅ Verifica diferentes estructuras de respuesta
-      const usuario = data.usuario || data;
-      if (usuario && usuario.nombre_completo) {
-        localStorage.setItem("usuario", JSON.stringify(usuario));
+      if (usuario && usuario.nombreCompleto) {
+        // 1. OBTENER LA CADENA DEL ROL: Accede a 'nombre_rol'
+        const rolNombre = usuario?.rol?.nombre_rol;
+
+        // 🔥 LÍNEA CRÍTICA AÑADIDA: Guardar el rol en una clave simple para el check de Next.js
+        if (rolNombre) {
+          localStorage.setItem("user_role", rolNombre);
+          console.log("Rol guardado para verificación de ruta:", rolNombre);
+        } // 2. Guardar el objeto de usuario completo (como ya lo hacías)
+
+        localStorage.setItem(
+          "usuario",
+          JSON.stringify({
+            idCliente: usuario.idCliente,
+            nombreCompleto: usuario.nombreCompleto,
+            correo: usuario.correo,
+            rol: usuario.rol, // El objeto rol completo
+          })
+        );
 
         toast({
           title: "Inicio de sesión exitoso ✅",
-          description: `Bienvenido ${usuario.nombre_completo}`,
-        });
+          description: `Bienvenido ${usuario.nombreCompleto}`,
+        }); // Redirigir al inicio
 
-        // Redirige con un pequeño delay
         setTimeout(() => router.push("/"), 500);
       } else {
         toast({
@@ -72,22 +90,6 @@ export default function LoginPage() {
           <CardTitle className="text-2xl font-bold text-foreground">
             INICIO DE SESIÓN
           </CardTitle>
-          <div className="flex gap-2 justify-center">
-            <Button
-              variant="default"
-              className="bg-primary hover:bg-accent text-primary-foreground"
-            >
-              Iniciar Sesión
-            </Button>
-            <Link href="/registro">
-              <Button
-                variant="outline"
-                className="border-primary text-primary hover:bg-primary/10 bg-transparent"
-              >
-                Registrarse
-              </Button>
-            </Link>
-          </div>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-6">
@@ -101,7 +103,6 @@ export default function LoginPage() {
                 required
               />
             </div>
-
             <div className="space-y-2">
               <Label htmlFor="password">Contraseña:</Label>
               <Input
@@ -112,13 +113,20 @@ export default function LoginPage() {
                 required
               />
             </div>
-
             <Button
               type="submit"
               className="w-full bg-primary hover:bg-accent text-primary-foreground font-semibold py-6 text-lg"
             >
               Iniciar Sesión
             </Button>
+            <Link href="/registro">
+              <Button
+                variant="outline"
+                className="w-full border-primary text-primary hover:bg-primary/10 bg-transparent"
+              >
+                Registrarse
+              </Button>
+            </Link>
           </form>
         </CardContent>
       </Card>

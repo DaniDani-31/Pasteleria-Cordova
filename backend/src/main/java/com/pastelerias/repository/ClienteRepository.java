@@ -1,9 +1,13 @@
 package com.pastelerias.repository;
 
+import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.stereotype.Repository;
 import com.pastelerias.model.Cliente;
 
+@Repository
 public interface ClienteRepository extends JpaRepository<Cliente, Long> {
-    boolean existsByCorreo(String correo);
-    Cliente findByCorreo(String correo);
+    Optional<Cliente> findByCorreo(String correo);
+
+    Cliente findByCorreoAndContrasena(String correo, String contrasena);
 }

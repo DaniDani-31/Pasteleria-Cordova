@@ -14,6 +14,7 @@ import { Product } from "@/context/CartContext";
 import toast from "react-hot-toast"; // ✅ Importamos toast
 
 interface ProductCardProps {
+  idProducto: number;
   name: string;
   description: string;
   price: string;
@@ -22,6 +23,7 @@ interface ProductCardProps {
 }
 
 export function ProductCard({
+  idProducto,
   name,
   description,
   price,
@@ -29,7 +31,7 @@ export function ProductCard({
   onAddToCart,
 }: ProductCardProps) {
   const handleAddToCart = () => {
-    onAddToCart({ id: Date.now(), name, description, price, image });
+    onAddToCart({ idProducto, name, description, price, image });
     toast.success("Producto agregado exitosamente 🎉"); // ✅ Mostramos la alerta aquí
   };
 

@@ -14,28 +14,28 @@ export default function Home() {
 
   const products = [
     {
-      id: 1,
+      idProducto: 1,
       name: "Torta de Chocolate",
       description: "La clásica con tres capas de puro sabor",
       price: "S/ 40.00",
       image: "/chocolate-cake-with-three-layers.jpg",
     },
     {
-      id: 2,
+      idProducto: 2,
       name: "Muffin de Vainilla",
       description: "Suave y esponjoso, perfecto para el café",
       price: "S/ 4.00 c/u",
       image: "/vanilla-muffin-golden-brown.jpg",
     },
     {
-      id: 3,
+      idProducto: 3,
       name: "Cheesecake de Fresas",
       description: "Crema ligera con fresas frescas",
       price: "S/ 35.00",
       image: "/strawberry-cheesecake-with-fresh-strawberries.jpg",
     },
     {
-      id: 4,
+      idProducto: 4,
       name: "Queque de Zanahoria",
       description: "Con nueces y betún de queso crema",
       price: "S/ 3.00 c/u",
@@ -61,15 +61,33 @@ export default function Home() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    alert(
-      "Mensaje enviado correctamente. Nos pondremos en contacto contigo pronto."
-    );
-    setFormData({
-      nombre: "",
-      correo: "",
-      telefono: "",
-      mensaje: "",
-    });
+
+    try {
+      const response = await fetch("http://localhost:8080/api/contactos", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(formData),
+      });
+
+      if (response.ok) {
+        alert("✅ Mensaje enviado correctamente. ¡Gracias por contactarnos!");
+        setFormData({
+          nombre: "",
+          correo: "",
+          telefono: "",
+          mensaje: "",
+        });
+      } else {
+        const errorText = await response.text();
+        console.error("Error al enviar mensaje:", errorText);
+        alert("⚠️ Error al enviar mensaje. Intenta nuevamente.");
+      }
+    } catch (error) {
+      console.error("Error de conexión:", error);
+      alert("❌ No se pudo conectar con el servidor.");
+    }
   };
 
   return (
@@ -142,6 +160,7 @@ export default function Home() {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 max-w-7xl mx-auto mb-12">
             {products.map((product, index) => (
               <ProductCard
+                idProducto={product.idProducto}
                 key={index}
                 name={product.name}
                 description={product.description}

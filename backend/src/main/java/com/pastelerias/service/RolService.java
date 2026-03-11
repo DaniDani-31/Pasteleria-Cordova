@@ -1,34 +1,17 @@
 package com.pastelerias.service;
 
 import com.pastelerias.model.Rol;
-import com.pastelerias.repository.RolRepository;
-import org.springframework.stereotype.Service;
-
 import java.util.List;
 import java.util.Optional;
 
-@Service
-public class RolService {
+public interface RolService {
+    List<Rol> listarRoles();
 
-    private final RolRepository rolRepository;
+    Optional<Rol> obtenerRolPorId(Long id);
 
-    public RolService(RolRepository rolRepository) {
-        this.rolRepository = rolRepository;
-    }
+    Rol guardar(Rol rol);
 
-    public List<Rol> findAll() {
-        return rolRepository.findAll();
-    }
+    Rol actualizarRol(Long id, Rol rol);
 
-    public Optional<Rol> findById(Long id) {
-        return rolRepository.findById(id);
-    }
-
-    public Rol save(Rol rol) {
-        return rolRepository.save(rol);
-    }
-
-    public void deleteById(Long id) {
-        rolRepository.deleteById(id);
-    }
+    void eliminar(Long id);
 }

@@ -1,7 +1,12 @@
 import type React from "react";
 import type { Metadata } from "next";
-import { GeistSans } from "geist/font/sans";
-import { GeistMono } from "geist/font/mono";
+import { Inter, JetBrains_Mono } from "next/font/google";
+
+const GeistSans = Inter({ subsets: ["latin"], variable: "--font-sans" });
+const GeistMono = JetBrains_Mono({
+  subsets: ["latin"],
+  variable: "--font-mono",
+});
 import { Analytics } from "@vercel/analytics/next";
 import "./globals.css";
 import { Suspense } from "react";
@@ -27,13 +32,14 @@ export default function RootLayout({
       <body
         className={`font-sans ${GeistSans.variable} ${GeistMono.variable} flex flex-col min-h-screen`}
       >
-        {/* 🟢 El provider envuelve TODO */}
         <CartProvider>
           {/* 🧑 Menú de usuario */}
           <UserMenu />
 
-          {/* 🔹 Suspense asegura que el contenido cargue suavemente */}
-          <Suspense fallback={<div>Loading...</div>}>{children}</Suspense>
+          {/* ⚠️ CAMBIO: Envolvemos children en un <main> que ocupa el espacio disponible */}
+          <main className="flex-grow w-full">
+            <Suspense fallback={<div>Loading...</div>}>{children}</Suspense>
+          </main>
 
           <Footer />
           <Analytics />

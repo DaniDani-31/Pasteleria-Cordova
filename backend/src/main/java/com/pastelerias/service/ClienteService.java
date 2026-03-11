@@ -1,38 +1,27 @@
 package com.pastelerias.service;
 
+import com.pastelerias.dto.ClienteDTO;
 import com.pastelerias.model.Cliente;
-import com.pastelerias.repository.ClienteRepository;
-import org.springframework.stereotype.Service;
+import org.springframework.http.ResponseEntity;
 
 import java.util.List;
-import java.util.Optional;
 
-@Service
-public class ClienteService {
+public interface ClienteService {
 
-    private final ClienteRepository clienteRepository;
+    List<Cliente> listarClientes();
 
-    public ClienteService(ClienteRepository clienteRepository) {
-        this.clienteRepository = clienteRepository;
-    }
+    Cliente obtenerPorId(Long id);
 
-    public List<Cliente> findAll() {
-        return clienteRepository.findAll();
-    }
+    Cliente guardar(Cliente cliente);
 
-    public Optional<Cliente> findById(Long id) {
-        return clienteRepository.findById(id);
-    }
+    void eliminar(Long id);
 
-    public Cliente save(Cliente cliente) {
-        return clienteRepository.save(cliente);
-    }
+    ResponseEntity<?> registrar(Cliente cliente);
 
-    public void deleteById(Long id) {
-        clienteRepository.deleteById(id);
-    }
+    ResponseEntity<?> login(String correo, String contrasena);
 
-    public boolean existsByCorreo(String correo) {
-        return clienteRepository.existsByCorreo(correo);
-    }
+    ClienteDTO obtenerClienteDTO(Long id);
+
+    ResponseEntity<?> registrarAdmin(Cliente cliente);
+
 }

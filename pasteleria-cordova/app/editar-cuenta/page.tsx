@@ -3,130 +3,221 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
+interface ClienteDTO {
+  idCliente: number;
+  nombreCompleto: string;
+  correo: string;
+  // Solo necesitamos la contraseña para enviarla, no la recibimos del backend
+  contrasena?: string | null;
+}
+
 export default function EditarCuentaPage() {
   const router = useRouter();
-  const [usuario, setUsuario] = useState<any>(null);
+  const [cliente, setCliente] = useState<ClienteDTO | null>(null);
   const [cargando, setCargando] = useState(true);
+  const [guardando, setGuardando] = useState(false);
+  const [errorMensaje, setErrorMensaje] = useState("");
 
+  // Cargar datos del cliente
   useEffect(() => {
     const storedUser = localStorage.getItem("usuario");
     if (!storedUser) {
-      router.push("/login");
-      return;
+      setErrorMensaje(
+        "No se encontró sesión activa. Redirigiendo a inicio de sesión..."
+      );
+      setCargando(false);
+      // Redirigir después de un breve retraso
+      const timer = setTimeout(() => router.push("/login"), 3000);
+      return () => clearTimeout(timer);
     }
 
-    const user = JSON.parse(storedUser);
+    try {
+      const user = JSON.parse(storedUser);
+      const idCliente = user.idCliente || user.id;
 
-    // ✅ Obtener datos actualizados desde el backend
-    fetch(`http://localhost:8080/api/clientes/${user.id}`)
-      .then((res) => {
-        if (!res.ok) throw new Error("Error al obtener usuario");
-        return res.json();
-      })
-      .then((data) => {
-        setUsuario(data);
+      if (!idCliente) {
+        setErrorMensaje(
+          "No se pudo identificar al usuario. Vuelve a iniciar sesión."
+        );
         setCargando(false);
-      })
-      .catch((err) => {
-        console.error(err);
-        alert("Error al conectar con el servidor");
-        setCargando(false);
-      });
+        return;
+      }
+
+      fetch(`http://localhost:8080/api/clientes/${idCliente}`)
+        .then(async (res) => {
+          const data = await res.json();
+          if (!res.ok) {
+            const mensajeError =
+              data?.mensaje ||
+              `Error al obtener datos del cliente (Código ${res.status})`;
+            throw new Error(mensajeError);
+          }
+          return data;
+        })
+        .then((data) => {
+          // Inicializar el campo contrasena como cadena vacía para el input
+          setCliente({ ...data, contrasena: "" });
+        })
+        .catch((error) => {
+          console.error("Error al cargar cliente:", error);
+          setErrorMensaje(
+            error.message || "Error al cargar los datos del cliente."
+          );
+        })
+        .finally(() => setCargando(false));
+    } catch (error: any) {
+      console.error("Error al procesar el usuario del localStorage:", error);
+      setErrorMensaje("Error al leer los datos del usuario.");
+      setCargando(false);
+    }
   }, [router]);
 
-  // ✅ Guardar cambios
-  const handleGuardarCambios = async (e: React.FormEvent) => {
+  // Manejar cambios en inputs
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (!cliente) return;
+    setCliente({ ...cliente, [e.target.name]: e.target.value });
+  };
+
+  // Guardar cambios
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!cliente || !cliente.idCliente || guardando) return;
+
+    setGuardando(true);
 
     try {
-      const response = await fetch(
-        `http://localhost:8080/api/clientes/${usuario.id_cliente}`,
+      const payload: Partial<ClienteDTO> = {
+        nombreCompleto: cliente.nombreCompleto,
+        correo: cliente.correo,
+      };
+
+      const nuevaContrasena = cliente.contrasena
+        ? cliente.contrasena.trim()
+        : "";
+
+      if (nuevaContrasena !== "") {
+        payload.contrasena = nuevaContrasena;
+      }
+
+      const res = await fetch(
+        `http://localhost:8080/api/clientes/${cliente.idCliente}`,
         {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(usuario),
+          body: JSON.stringify(payload),
         }
       );
 
-      if (!response.ok) throw new Error("Error al actualizar datos");
+      const data = await res.json();
+      if (!res.ok) {
+        const mensajeError = data?.mensaje || "Error al actualizar cliente";
+        throw new Error(mensajeError);
+      }
 
-      const actualizado = await response.json();
-      localStorage.setItem("usuario", JSON.stringify(actualizado));
-      alert("✅ Datos actualizados correctamente");
-      router.push("/"); // redirige al inicio
-    } catch (error) {
-      console.error(error);
-      alert("Error al guardar los cambios");
+      // Actualizar localStorage con el nuevo nombre (si cambió)
+      const storedUser = localStorage.getItem("usuario");
+      if (storedUser) {
+        const user = JSON.parse(storedUser);
+        user.nombreCompleto = cliente.nombreCompleto;
+        localStorage.setItem("usuario", JSON.stringify(user));
+      }
+
+      alert("✅ Datos actualizados correctamente.");
+
+      // Limpiar el campo de contraseña en el estado después del éxito
+      setCliente((prev) => (prev ? { ...prev, contrasena: "" } : null));
+
+      // Redirección al inicio
+      router.push("/");
+    } catch (error: any) {
+      console.error("Error al actualizar:", error);
+      setErrorMensaje(error.message || "No se pudo actualizar la información.");
+    } finally {
+      setGuardando(false);
     }
   };
 
-  if (cargando) return <p className="text-center mt-10">Cargando datos...</p>;
-  if (!usuario) return null;
+  // Manejador para el botón de volver
+  const handleVolver = () => {
+    router.push("/");
+  };
+
+  // Render
+  if (cargando)
+    return <p className="text-center text-gray-500 mt-10">Cargando datos...</p>;
+  if (errorMensaje)
+    return <p className="text-center text-red-600 mt-10">{errorMensaje}</p>;
+  if (!cliente)
+    return (
+      <p className="text-center mt-10">No se encontraron datos del cliente.</p>
+    );
 
   return (
-    <div className="container mx-auto px-6 py-24">
-      <h2 className="text-3xl font-bold text-primary mb-6 text-center">
-        Editar Cuenta
-      </h2>
+    // 🆕 CORRECCIÓN DE ESTILO: Eliminamos la altura mínima forzada
+    // (min-h-[...]) para acercar el formulario al footer.
+    <div className="flex justify-center items-start pt-10">
+      <div className="w-full max-w-md bg-white shadow-xl rounded-lg p-6">
+        <h1 className="text-2xl font-bold mb-4 text-center">Editar Cuenta</h1>
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div>
+            <label className="block text-gray-700 font-semibold mb-1">
+              Nombre Completo
+            </label>
+            <input
+              type="text"
+              name="nombreCompleto"
+              value={cliente.nombreCompleto || ""}
+              onChange={handleChange}
+              className="w-full border border-gray-300 rounded-lg px-3 py-2"
+              required
+            />
+          </div>
 
-      <form
-        onSubmit={handleGuardarCambios}
-        className="max-w-lg mx-auto bg-white shadow-lg rounded-xl p-6 space-y-4"
-      >
-        <div>
-          <label className="block text-gray-700 font-medium">
-            Nombre completo
-          </label>
-          <input
-            type="text"
-            value={usuario.nombre_completo || ""}
-            onChange={(e) =>
-              setUsuario({ ...usuario, nombre_completo: e.target.value })
-            }
-            className="w-full border rounded-lg px-3 py-2 mt-1 focus:outline-none focus:ring focus:ring-primary/50"
-          />
-        </div>
+          <div>
+            <label className="block text-gray-700 font-semibold mb-1">
+              Correo
+            </label>
+            <input
+              type="email"
+              name="correo"
+              value={cliente.correo || ""}
+              onChange={handleChange}
+              className="w-full border border-gray-300 rounded-lg px-3 py-2"
+              required
+            />
+          </div>
 
-        <div>
-          <label className="block text-gray-700 font-medium">
-            Correo electrónico
-          </label>
-          <input
-            type="email"
-            value={usuario.correo || ""}
-            onChange={(e) => setUsuario({ ...usuario, correo: e.target.value })}
-            className="w-full border rounded-lg px-3 py-2 mt-1 focus:outline-none focus:ring focus:ring-primary/50"
-          />
-        </div>
+          <div>
+            <label className="block text-gray-700 font-semibold mb-1">
+              Nueva Contraseña (opcional)
+            </label>
+            <input
+              type="password"
+              name="contrasena"
+              placeholder="Dejar vacío para no cambiar"
+              value={cliente.contrasena || ""}
+              onChange={handleChange}
+              className="w-full border border-gray-300 rounded-lg px-3 py-2"
+            />
+          </div>
 
-        <div>
-          <label className="block text-gray-700 font-medium">Contraseña</label>
-          <input
-            type="password"
-            value={usuario.contrasena || ""}
-            onChange={(e) =>
-              setUsuario({ ...usuario, contrasena: e.target.value })
-            }
-            className="w-full border rounded-lg px-3 py-2 mt-1 focus:outline-none focus:ring focus:ring-primary/50"
-          />
-        </div>
+          <button
+            type="submit"
+            disabled={guardando}
+            className="w-full bg-blue-600 text-white py-2 rounded-lg font-semibold hover:bg-blue-700 transition disabled:bg-blue-400"
+          >
+            {guardando ? "Guardando..." : "Guardar Cambios"}
+          </button>
+        </form>
 
+        {/* Botón de volver al inicio */}
         <button
-          type="submit"
-          className="w-full bg-primary text-white font-semibold py-2 rounded-lg hover:bg-primary/80 transition-colors"
+          onClick={handleVolver}
+          className="w-full mt-3 bg-gray-400 text-white py-2 rounded-lg font-semibold hover:bg-gray-500 transition"
         >
-          Guardar cambios
+          Volver al Inicio
         </button>
-
-        {/* ✅ Botón de volver al inicio */}
-        <button
-          type="button"
-          onClick={() => router.push("/")}
-          className="w-full mt-3 bg-gray-200 text-gray-800 font-semibold py-2 rounded-lg hover:bg-gray-300 transition-colors"
-        >
-          Volver al inicio
-        </button>
-      </form>
+      </div>
     </div>
   );
 }

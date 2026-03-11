@@ -10,13 +10,29 @@ export function Header() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [menuUsuarioAbierto, setMenuUsuarioAbierto] = useState(false);
   const [usuario, setUsuario] = useState<any>(null);
+  const [rol, setRol] = useState<"admin" | "cliente" | "">("");
   const [mounted, setMounted] = useState(false);
   const { totalItems, clearCart } = useCart();
 
   useEffect(() => {
     setMounted(true);
     const storedUser = localStorage.getItem("usuario");
-    if (storedUser) setUsuario(JSON.parse(storedUser));
+
+    if (storedUser) {
+      const user = JSON.parse(storedUser);
+
+      // Backend envía el rol como STRING ("Administrador" o "Cliente")
+      const backendRol = user.rol?.toLowerCase().trim();
+
+      // Asignar el rol correcto
+      if (backendRol === "administrador") {
+        setRol("admin");
+      } else {
+        setRol("cliente");
+      }
+
+      setUsuario(user);
+    }
 
     const handleStorageChange = () => {
       const updatedUser = localStorage.getItem("usuario");
@@ -40,8 +56,7 @@ export function Header() {
 
   const handleCerrarSesion = () => {
     localStorage.removeItem("usuario");
-    localStorage.removeItem("carrito");
-    clearCart();
+    clearCart(true);
     setUsuario(null);
     setMenuUsuarioAbierto(false);
     router.push("/login");
@@ -79,10 +94,10 @@ export function Header() {
           ))}
         </nav>
 
-        {/* Iconos de usuario y carrito */}
+        {/* Iconos usuario + carrito */}
         <div className="flex items-center space-x-4 relative">
-          {/* 🛒 Carrito */}
-          {usuario && (
+          {/* Carrito SOLO si es cliente */}
+          {usuario && rol === "cliente" && (
             <div className="relative">
               <button
                 onClick={() => router.push("/carrito")}
@@ -93,6 +108,7 @@ export function Header() {
                   Carrito
                 </span>
               </button>
+
               {mounted && totalItems > 0 && (
                 <span className="absolute -top-2 -right-2 bg-red-500 text-white text-xs font-bold rounded-full px-1.5 py-0.5">
                   {totalItems}
@@ -101,7 +117,7 @@ export function Header() {
             </div>
           )}
 
-          {/* 👤 Usuario */}
+          {/* Usuario */}
           {usuario ? (
             <div className="relative">
               <button
@@ -110,32 +126,93 @@ export function Header() {
               >
                 <User className="w-6 h-6" />
                 <span className="hidden sm:inline text-sm font-medium">
-                  Hola, {usuario.nombre_completo}
+                  Hola, {usuario.nombreCompleto}
                 </span>
               </button>
 
               {menuUsuarioAbierto && (
                 <div className="absolute right-0 mt-2 w-48 bg-white border rounded-lg shadow-lg z-50">
-                  <button
-                    onClick={() => {
-                      router.push("/editar-cuenta");
-                      setMenuUsuarioAbierto(false);
-                    }}
-                    className="w-full text-left px-4 py-2 hover:bg-gray-100"
-                  >
-                    ✏️ Editar cuenta
-                  </button>
+                  {/* Menú CLIENTE */}
+                  {rol === "cliente" && (
+                    <>
+                      <button
+                        onClick={() => {
+                          router.push("/editar-cuenta");
+                          setMenuUsuarioAbierto(false);
+                        }}
+                        className="w-full text-left px-4 py-2 hover:bg-gray-100"
+                      >
+                        ✏️ Editar cuenta
+                      </button>
 
-                  <button
-                    onClick={() => {
-                      router.push("/historial");
-                      setMenuUsuarioAbierto(false);
-                    }}
-                    className="w-full text-left px-4 py-2 hover:bg-gray-100"
-                  >
-                    🧾 Historial de compras
-                  </button>
+                      <button
+                        onClick={() => {
+                          router.push("/historial");
+                          setMenuUsuarioAbierto(false);
+                        }}
+                        className="w-full text-left px-4 py-2 hover:bg-gray-100"
+                      >
+                        🧾 Historial de compras
+                      </button>
+                    </>
+                  )}
 
+                  {/* Menú ADMIN */}
+                  {rol === "admin" && (
+                    <>
+                      <button
+                        onClick={() => {
+                          router.push("/editar-cuenta");
+                          setMenuUsuarioAbierto(false);
+                        }}
+                        className="w-full text-left px-4 py-2 hover:bg-gray-100"
+                      >
+                        ✏️ Editar Cuenta
+                      </button>
+
+                      <button
+                        onClick={() => {
+                          router.push("/stock");
+                          setMenuUsuarioAbierto(false);
+                        }}
+                        className="w-full text-left px-4 py-2 hover:bg-gray-100"
+                      >
+                        📦 Stock
+                      </button>
+
+                      <button
+                        onClick={() => {
+                          router.push("/compras-totales");
+                          setMenuUsuarioAbierto(false);
+                        }}
+                        className="w-full text-left px-4 py-2 hover:bg-gray-100"
+                      >
+                        💰 Compras Totales
+                      </button>
+
+                      <button
+                        onClick={() => {
+                          router.push("/ventas-producto");
+                          setMenuUsuarioAbierto(false);
+                        }}
+                        className="w-full text-left px-4 py-2 hover:bg-gray-100"
+                      >
+                        📊 Ventas por Producto
+                      </button>
+
+                      <button
+                        onClick={() => {
+                          router.push("/nuevo-admin");
+                          setMenuUsuarioAbierto(false);
+                        }}
+                        className="w-full text-left px-4 py-2 hover:bg-gray-100"
+                      >
+                        👤 Nuevo Admin
+                      </button>
+                    </>
+                  )}
+
+                  {/* Cerrar sesión */}
                   <button
                     onClick={handleCerrarSesion}
                     className="w-full text-left px-4 py-2 hover:bg-gray-100 text-red-600"

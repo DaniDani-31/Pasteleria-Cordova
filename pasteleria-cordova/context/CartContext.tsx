@@ -9,11 +9,12 @@ import {
 } from "react";
 import { toast } from "@/hooks/use-toast";
 
+// 🆕 Se renombra 'id' a 'idProducto' para coincidir con la estructura del Backend (CompraRequest)
 export type Product = {
-  id: number;
+  idProducto: number; // 👈 Cambiado de 'id' a 'idProducto'
   name: string;
   description: string;
-  price: string;
+  price: string; // Ejemplo: "S/ 15.00"
   image: string;
   quantity?: number;
 };
@@ -21,7 +22,7 @@ export type Product = {
 type CartContextType = {
   cart: Product[];
   addToCart: (product: Product) => void;
-  clearCart: () => void;
+  clearCart: (suppressToast?: boolean) => void;
   removeFromCart: (index: number) => void;
   increaseQuantity: (index: number) => void;
   decreaseQuantity: (index: number) => void;
@@ -36,6 +37,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     type: string;
     product?: Product;
     name?: string;
+    suppressToast?: boolean; // 🆕 Para controlar la alerta de vaciado
   } | null>(null);
 
   // 🧠 Recuperar carrito del localStorage
@@ -52,7 +54,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   // ✅ Mostrar toast después del render
   useEffect(() => {
     if (!lastAction) return;
-    const { type, product, name } = lastAction;
+    const { type, product, name, suppressToast } = lastAction;
 
     if (type === "add" && product) {
       toast({
@@ -65,7 +67,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
         description: `❌ ${name} eliminado del carrito`,
         variant: "destructive",
       });
-    } else if (type === "clear") {
+    } else if (type === "clear" && !suppressToast) {
+      // 🆕 Solo muestra si NO se suprimió
       toast({
         title: "Carrito vaciado",
         description: "🗑️ Carrito vaciado",
@@ -75,13 +78,17 @@ export function CartProvider({ children }: { children: ReactNode }) {
     setLastAction(null);
   }, [lastAction]);
 
-  // 🟢 Agregar producto
+  // 🟢 Agregar producto (Actualizado para usar idProducto)
   const addToCart = (product: Product) => {
     setCart((prev) => {
-      const existing = prev.find((p) => p.id === product.id);
+      // 🆕 Usamos idProducto
+      const existing = prev.find((p) => p.idProducto === product.idProducto);
       if (existing) {
         return prev.map((p) =>
-          p.id === product.id ? { ...p, quantity: (p.quantity || 1) + 1 } : p
+          // 🆕 Usamos idProducto
+          p.idProducto === product.idProducto
+            ? { ...p, quantity: (p.quantity || 1) + 1 }
+            : p
         );
       }
       return [...prev, { ...product, quantity: 1 }];
@@ -89,18 +96,27 @@ export function CartProvider({ children }: { children: ReactNode }) {
     setLastAction({ type: "add", product });
   };
 
+  // ❌ Eliminar producto (Mantiene la eliminación por índice)
   const removeFromCart = (index: number) => {
     const productName = cart[index]?.name;
     setCart((prev) => prev.filter((_, i) => i !== index));
     if (productName) setLastAction({ type: "remove", name: productName });
   };
 
-  const clearCart = () => {
+  // 🗑️ Vacia carrito (Mantiene la supresión de alerta)
+  const clearCart = (suppressToast: boolean = false) => {
     setCart([]);
-    localStorage.removeItem("cart");
-    setLastAction({ type: "clear" });
+    // La sincronización con localStorage ya se maneja en el useEffect [cart]
+
+    // 🆕 Pasa el estado de supresión al lastAction
+    if (!suppressToast) {
+      setLastAction({ type: "clear" });
+    } else {
+      setLastAction({ type: "clear", suppressToast: true });
+    }
   };
 
+  // ⬆️ Aumentar cantidad
   const increaseQuantity = (index: number) => {
     setCart((prev) =>
       prev.map((item, i) =>
@@ -109,6 +125,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     );
   };
 
+  // ⬇️ Disminuir cantidad
   const decreaseQuantity = (index: number) => {
     setCart((prev) =>
       prev
@@ -117,6 +134,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
             ? { ...item, quantity: item.quantity - 1 }
             : item
         )
+        // Filtra si la cantidad llegó a 0 (eliminando el ítem)
         .filter((item) => item.quantity !== 0)
     );
   };

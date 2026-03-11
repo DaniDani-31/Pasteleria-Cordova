@@ -1,170 +1,182 @@
 package com.pastelerias.controller;
 
+import com.google.common.base.Preconditions;
+import com.pastelerias.dto.ClienteDTO;
 import com.pastelerias.model.Cliente;
-import com.pastelerias.model.Rol;
-import com.pastelerias.repository.ClienteRepository;
-import com.pastelerias.repository.RolRepository;
+import com.pastelerias.service.ClienteService;
+import org.apache.commons.lang3.StringUtils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+// Importación de Spring Security necesaria para la autorización por rol
+import org.springframework.security.access.prepost.PreAuthorize;
 
-import java.util.HashMap;
-import java.util.Map;
-import java.util.Optional;
+import java.util.List;
+import java.util.stream.Collectors;
 
+@CrossOrigin(origins = "http://localhost:3000")
 @RestController
 @RequestMapping("/api/clientes")
-@CrossOrigin(origins = "http://localhost:3000") // Puerto del frontend (Next.js)
 public class ClienteController {
 
-    @Autowired
-    private ClienteRepository clienteRepository;
+    private static final Logger logger = LoggerFactory.getLogger(ClienteController.class);
 
     @Autowired
-    private RolRepository rolRepository;
+    private ClienteService clienteService;
 
-    /**
-     * Registrar cliente.
-     * - Si no envían rol, se asigna por defecto rol = 2 (Cliente).
-     * - Devuelve mensaje y código HTTP apropiado.
-     */
-    @PostMapping("/registrar")
-    public ResponseEntity<Map<String, Object>> registrarCliente(@RequestBody Cliente cliente) {
-        Map<String, Object> response = new HashMap<>();
+    // 🔹 LISTAR CLIENTES
+    // 🛡️ PROTECCIÓN AÑADIDA: Solo accesible por Administradores
+    @PreAuthorize("hasRole('Administrador')")
+    @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<List<ClienteDTO>> listarClientes() {
+        logger.info("Listando todos los clientes...");
+        List<ClienteDTO> clientesDTO = clienteService.listarClientes()
+                .stream()
+                .map(cliente -> new ClienteDTO(
+                        cliente.getIdCliente(),
+                        cliente.getNombreCompleto(),
+                        cliente.getCorreo(),
+                        cliente.getRol() != null ? cliente.getRol().getNombre_rol() : null))
+                .collect(Collectors.toList());
+        return ResponseEntity.ok(clientesDTO);
+    }
+
+    // 🔹 OBTENER CLIENTE POR ID
+    // NOTA: Se recomienda añadir lógica aquí para que un cliente solo pueda obtener
+    // su propio ID.
+    @GetMapping(value = "/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<Object> obtenerCliente(@PathVariable Long id) {
+        logger.info("Buscando cliente con ID {}", id);
         try {
-            if (cliente.getCorreo() == null || cliente.getContrasena() == null) {
-                response.put("status", "error");
-                response.put("mensaje", "Correo y contraseña son obligatorios");
-                return ResponseEntity.badRequest().body(response);
+            if (id == null || id <= 0) {
+                logger.warn("ID inválido recibido: {}", id);
+                return ResponseEntity.badRequest().body("{\"mensaje\": \"ID inválido\"}");
             }
 
-            if (clienteRepository.existsByCorreo(cliente.getCorreo())) {
-                response.put("status", "error");
-                response.put("mensaje", "El correo ya está registrado");
-                return ResponseEntity.badRequest().body(response);
-            }
-
-            // Asignar rol por defecto (2 = Cliente) si no se proporciona
-            if (cliente.getRol() == null) {
-                Optional<Rol> rolClienteOpt = rolRepository.findById(2L);
-                if (rolClienteOpt.isPresent()) {
-                    cliente.setRol(rolClienteOpt.get());
-                } else {
-                    // Si no existe la fila roles(2), crear temporalmente o devolver error
-                    response.put("status", "error");
-                    response.put("mensaje", "Rol por defecto (Cliente) no encontrado en la BD");
-                    return ResponseEntity.internalServerError().body(response);
-                }
+            ClienteDTO clienteDTO = clienteService.obtenerClienteDTO(id);
+            if (clienteDTO != null) {
+                return ResponseEntity.ok(clienteDTO);
             } else {
-                // Si el cliente envía solo el id en el objeto rol (caso posible),
-                // intentar resolver el Rol completo
-                Rol r = cliente.getRol();
-                if (r.getId_rol() != null) {
-                    rolRepository.findById(r.getId_rol()).ifPresent(cliente::setRol);
-                }
+                logger.warn("Cliente con ID {} no encontrado", id);
+                return ResponseEntity.status(404).body("{\"mensaje\": \"Cliente no encontrado\"}");
             }
 
-            Cliente guardado = clienteRepository.save(cliente);
-            response.put("status", "ok");
-            response.put("mensaje", "Cliente registrado correctamente");
-            // devolver id y nombre para uso inmediato del frontend si se desea
-            Map<String, Object> data = new HashMap<>();
-            data.put("id_cliente", guardado.getId_cliente());
-            data.put("nombre_completo", guardado.getNombre_completo());
-            data.put("correo", guardado.getCorreo());
-            data.put("rol_id", guardado.getRol() != null ? guardado.getRol().getId_rol() : null);
-            data.put("rol_nombre", guardado.getRol() != null ? guardado.getRol().getNombre_rol() : null);
-            response.put("cliente", data);
-
-            return ResponseEntity.ok(response);
         } catch (Exception e) {
-            response.put("status", "error");
-            response.put("mensaje", "Error al registrar: " + e.getMessage());
-            return ResponseEntity.internalServerError().body(response);
+            logger.error("Error al obtener cliente con ID {}: {}", id, e.getMessage());
+            return ResponseEntity.internalServerError().body("{\"mensaje\": \"Error interno del servidor\"}");
         }
     }
 
-    /**
-     * Login: valida correo + contraseña y devuelve datos del cliente.
-     * Respuesta: JSON plano con campos útiles para el frontend.
-     */
-    @PostMapping("/login")
-    public ResponseEntity<?> login(@RequestBody Cliente datosLogin) {
-        if (datosLogin.getCorreo() == null || datosLogin.getContrasena() == null) {
-            return ResponseEntity.badRequest().body(Map.of("mensaje", "Correo y contraseña son obligatorios"));
-        }
+    // 🔹 REGISTRAR CLIENTE (REGISTRO REGULAR DE CLIENTE)
+    @PostMapping(value = "/registrar", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<?> registrarCliente(@RequestBody Cliente cliente) {
+        try {
+            Preconditions.checkArgument(StringUtils.isNotBlank(cliente.getNombreCompleto()),
+                    "El nombre no puede estar vacío");
+            Preconditions.checkArgument(StringUtils.isNotBlank(cliente.getCorreo()), "El correo no puede estar vacío");
+            Preconditions.checkArgument(StringUtils.isNotBlank(cliente.getContrasena()),
+                    "La contraseña no puede estar vacía");
 
-        Cliente clienteExistente = clienteRepository.findByCorreo(datosLogin.getCorreo());
-        if (clienteExistente == null) {
-            return ResponseEntity.status(401).body(Map.of("mensaje", "El correo no está registrado"));
-        }
+            ResponseEntity<?> response = clienteService.registrar(cliente);
 
-        // Comparación simple de texto (en producción usar hashing)
-        if (!clienteExistente.getContrasena().equals(datosLogin.getContrasena())) {
-            return ResponseEntity.status(401).body(Map.of("mensaje", "Contraseña incorrecta"));
-        }
-
-        // Construir respuesta con rol tanto id como nombre para evitar ambigüedades en frontend
-        Map<String, Object> resp = new HashMap<>();
-        resp.put("id_cliente", clienteExistente.getId_cliente());
-        resp.put("nombre_completo", clienteExistente.getNombre_completo());
-        resp.put("correo", clienteExistente.getCorreo());
-        if (clienteExistente.getRol() != null) {
-            resp.put("rol_id", clienteExistente.getRol().getId_rol());
-            resp.put("rol_nombre", clienteExistente.getRol().getNombre_rol());
-        } else {
-            resp.put("rol_id", null);
-            resp.put("rol_nombre", null);
-        }
-
-        return ResponseEntity.ok(resp);
-    }
-
-    // Listar todos los clientes
-    @GetMapping
-    public Iterable<Cliente> listarClientes() {
-        return clienteRepository.findAll();
-    }
-
-    // Obtener cliente por id
-    @GetMapping("/{id}")
-    public ResponseEntity<?> obtenerCliente(@PathVariable Long id) {
-        return clienteRepository.findById(id)
-                .map(ResponseEntity::ok)
-                .orElseGet(() -> ResponseEntity.notFound().build());
-    }
-
-    // Actualizar cliente
-    @PutMapping("/{id}")
-    public ResponseEntity<?> actualizarCliente(@PathVariable Long id, @RequestBody Cliente cliente) {
-        return clienteRepository.findById(id).map(existing -> {
-            existing.setNombre_completo(cliente.getNombre_completo());
-            existing.setCorreo(cliente.getCorreo());
-            existing.setContrasena(cliente.getContrasena());
-            // Si envían rol como objeto con id, resolverlo
-            if (cliente.getRol() != null && cliente.getRol().getId_rol() != null) {
-                rolRepository.findById(cliente.getRol().getId_rol()).ifPresent(existing::setRol);
+            if (response.getStatusCode().is2xxSuccessful()
+                    && response.getBody() instanceof ClienteDTO savedClienteDTO) {
+                return ResponseEntity.ok(savedClienteDTO);
+            } else {
+                return response;
             }
-            Cliente actualizado = clienteRepository.save(existing);
 
-            // devolver el cliente actualizado (puedes ajustar lo que necesites)
-            Map<String, Object> resp = new HashMap<>();
-            resp.put("id_cliente", actualizado.getId_cliente());
-            resp.put("nombre_completo", actualizado.getNombre_completo());
-            resp.put("correo", actualizado.getCorreo());
-            resp.put("rol_id", actualizado.getRol() != null ? actualizado.getRol().getId_rol() : null);
-            resp.put("rol_nombre", actualizado.getRol() != null ? actualizado.getRol().getNombre_rol() : null);
-            return ResponseEntity.ok(resp);
-        }).orElseGet(() -> ResponseEntity.notFound().build());
+        } catch (IllegalArgumentException e) {
+            logger.error("Error al registrar cliente: {}", e.getMessage());
+            return ResponseEntity.badRequest().body("{\"mensaje\": \"" + e.getMessage() + "\"}");
+        } catch (Exception e) {
+            logger.error("Error inesperado al registrar cliente: {}", e.getMessage());
+            return ResponseEntity.internalServerError().body("{\"mensaje\": \"Error interno del servidor\"}");
+        }
     }
 
-    // Eliminar cliente
-    @DeleteMapping("/{id}")
-    public ResponseEntity<?> eliminarCliente(@PathVariable Long id) {
-        if (!clienteRepository.existsById(id)) {
-            return ResponseEntity.notFound().build();
+    // 🔹 ACTUALIZAR CLIENTE
+    // NOTA: Se recomienda proteger esta ruta para que un cliente solo pueda
+    // actualizarse a sí mismo
+    @PutMapping(value = "/{id}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<Object> actualizarCliente(@PathVariable Long id, @RequestBody Cliente clienteActualizado) {
+        logger.info("Actualizando cliente con ID {}", id);
+        try {
+            Cliente cliente = clienteService.obtenerPorId(id);
+            if (cliente != null) {
+                cliente.setNombreCompleto(clienteActualizado.getNombreCompleto());
+                cliente.setCorreo(clienteActualizado.getCorreo());
+                cliente.setContrasena(clienteActualizado.getContrasena());
+                Cliente actualizado = clienteService.guardar(cliente);
+
+                ClienteDTO actualizadoDTO = new ClienteDTO(
+                        actualizado.getIdCliente(),
+                        actualizado.getNombreCompleto(),
+                        actualizado.getCorreo(),
+                        actualizado.getRol() != null ? actualizado.getRol().getNombre_rol() : null);
+
+                return ResponseEntity.ok(actualizadoDTO);
+            } else {
+                logger.warn("Cliente con ID {} no encontrado para actualización", id);
+                return ResponseEntity.status(404).body("{\"mensaje\": \"Cliente no encontrado\"}");
+            }
+        } catch (Exception e) {
+            logger.error("Error al actualizar cliente con ID {}: {}", id, e.getMessage());
+            return ResponseEntity.internalServerError().body("{\"mensaje\": \"Error interno del servidor\"}");
         }
-        clienteRepository.deleteById(id);
-        return ResponseEntity.noContent().build();
+    }
+
+    // 🔹 ELIMINAR CLIENTE
+    // 🛡️ PROTECCIÓN AÑADIDA: Solo accesible por Administradores
+    @PreAuthorize("hasRole('Administrador')")
+    @DeleteMapping(value = "/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<Object> eliminarCliente(@PathVariable Long id) {
+        logger.info("Eliminando cliente con ID {}", id);
+        try {
+            Cliente cliente = clienteService.obtenerPorId(id);
+            if (cliente == null) {
+                logger.warn("Cliente con ID {} no existe", id);
+                return ResponseEntity.status(404).body("{\"mensaje\": \"Cliente no encontrado\"}");
+            }
+            clienteService.eliminar(id);
+            logger.info("Cliente con ID {} eliminado correctamente", id);
+            return ResponseEntity.ok("{\"mensaje\": \"Cliente eliminado correctamente\"}");
+        } catch (Exception e) {
+            logger.error("Error al eliminar cliente con ID {}: {}", id, e.getMessage());
+            return ResponseEntity.internalServerError().body("{\"mensaje\": \"Error interno del servidor\"}");
+        }
+    }
+
+    // 🔹 LOGIN CLIENTE
+    @PostMapping(value = "/login", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<?> login(@RequestBody Cliente loginRequest) {
+        logger.info("Intento de inicio de sesión con correo: {}", loginRequest.getCorreo());
+        try {
+            Preconditions.checkArgument(StringUtils.isNotBlank(loginRequest.getCorreo()),
+                    "El correo no puede estar vacío");
+            Preconditions.checkArgument(StringUtils.isNotBlank(loginRequest.getContrasena()),
+                    "La contraseña no puede estar vacía");
+
+            return clienteService.login(loginRequest.getCorreo(), loginRequest.getContrasena());
+        } catch (IllegalArgumentException e) {
+            logger.error("Error en los datos de inicio de sesión: {}", e.getMessage());
+            return ResponseEntity.badRequest().body("{\"mensaje\": \"" + e.getMessage() + "\"}");
+        } catch (Exception e) {
+            logger.error("Error inesperado en el login: {}", e.getMessage());
+            return ResponseEntity.internalServerError().body("{\"mensaje\": \"Error interno del servidor\"}");
+        }
+    }
+
+    // 🚨 REGISTRO DE ADMINISTRADOR - CORRECCIÓN CRÍTICA DE AUTORIZACIÓN
+    // 🛡️ Corregido a 'Administrador' para coincidir con la DB. Solo este rol puede
+    // ejecutarlo.
+    @PreAuthorize("hasRole('Administrador')")
+    @PostMapping("/registrar-admin")
+    public ResponseEntity<?> registrarAdmin(@RequestBody Cliente cliente) {
+        // reuse existing registrar method on the service
+        return clienteService.registrarAdmin(cliente);
     }
 }

@@ -1,34 +1,34 @@
 package com.pastelerias.service;
 
 import com.pastelerias.model.Compra;
-import com.pastelerias.repository.CompraRepository;
-import org.springframework.stereotype.Service;
-
+import com.pastelerias.dto.CompraDTO;
+import com.pastelerias.dto.VentasProductoDTO;
+import org.springframework.http.ResponseEntity; // 👈 Importar ResponseEntity
 import java.util.List;
-import java.util.Optional;
 
-@Service
-public class CompraService {
+public interface CompraService {
 
-    private final CompraRepository compraRepository;
+    List<Compra> listarCompras();
 
-    public CompraService(CompraRepository compraRepository) {
-        this.compraRepository = compraRepository;
-    }
+    Compra obtenerPorId(Long id);
 
-    public List<Compra> findAll() {
-        return compraRepository.findAll();
-    }
+    Compra registrarCompra(Compra compra);
 
-    public Optional<Compra> findById(Long id) {
-        return compraRepository.findById(id);
-    }
+    void eliminar(Long id);
 
-    public Compra save(Compra compra) {
-        return compraRepository.save(compra);
-    }
+    // 🔹 Listar compras por ID de cliente (Retorna Entidades - requiere
+    // @Transactional)
+    List<Compra> listarComprasPorCliente(Long idCliente);
 
-    public void deleteById(Long id) {
-        compraRepository.deleteById(id);
-    }
+    // 🆕 Nuevo método para el historial detallado (Retorna DTOs)
+    List<CompraDTO> listarDetallesCompraPorCliente(Long idCliente);
+
+    double obtenerTotalVentas();
+
+    List<VentasProductoDTO> obtenerVentasPorProducto();
+
+    String obtenerClienteConMasCompras();
+
+    // ➕ NUEVO MÉTODO PARA ACTUALIZAR ESTADO DE LA COMPRA
+    ResponseEntity<?> actualizarEstadoCompra(Long idCompra, String nuevoEstado);
 }

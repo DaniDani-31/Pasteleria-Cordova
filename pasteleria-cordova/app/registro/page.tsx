@@ -24,18 +24,23 @@ export default function RegistroPage() {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            nombre_completo: nombre,
+            nombreCompleto: nombre,
             correo: email,
             contrasena: password,
-            rol: 2, // Cliente por defecto
           }),
         }
       );
 
-      const data = await response.json();
+      // Intentar parsear la respuesta en formato JSON, aunque sea error
+      let data: any;
+      try {
+        data = await response.json();
+      } catch {
+        data = { mensaje: "Respuesta no válida del servidor" };
+      }
 
-      if (response.ok && data.status === "ok") {
-        alert("Registro exitoso ✅");
+      if (response.ok) {
+        alert(data.mensaje || "Registro exitoso ✅");
         router.push("/login");
       } else {
         alert(data.mensaje || "Error al registrar ❌");
@@ -53,26 +58,9 @@ export default function RegistroPage() {
           <CardTitle className="text-2xl font-bold text-foreground">
             REGISTRO DE CLIENTE
           </CardTitle>
-          <div className="flex gap-2 justify-center">
-            <Link href="/login">
-              <Button
-                variant="outline"
-                className="border-primary text-primary hover:bg-primary/10 bg-transparent"
-              >
-                Iniciar Sesión
-              </Button>
-            </Link>
-            <Button
-              variant="default"
-              className="bg-primary hover:bg-accent text-primary-foreground"
-            >
-              Registrarse
-            </Button>
-          </div>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-6">
-            {/* Nombre completo */}
             <div className="space-y-2">
               <Label htmlFor="nombre">Nombre Completo:</Label>
               <Input
@@ -84,7 +72,6 @@ export default function RegistroPage() {
               />
             </div>
 
-            {/* Correo */}
             <div className="space-y-2">
               <Label htmlFor="email">Correo Electrónico:</Label>
               <Input
@@ -96,7 +83,6 @@ export default function RegistroPage() {
               />
             </div>
 
-            {/* Contraseña */}
             <div className="space-y-2">
               <Label htmlFor="password">Contraseña:</Label>
               <Input
@@ -114,6 +100,15 @@ export default function RegistroPage() {
             >
               Registrarse
             </Button>
+
+            <Link href="/login">
+              <Button
+                variant="outline"
+                className="w-full border-primary text-primary hover:bg-primary/10 bg-transparent"
+              >
+                Volver al Login
+              </Button>
+            </Link>
           </form>
         </CardContent>
       </Card>
